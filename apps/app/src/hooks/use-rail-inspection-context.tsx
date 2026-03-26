@@ -1,49 +1,54 @@
 "use client";
 
 import { useCopilotReadable } from "@copilotkit/react-core";
-import { INITIAL_ISSUES, WC_ISSUES, ASSIGNMENTS } from "@/components/rail-inspection/mock-data";
+import { WORK_PACKAGES, CHECKLISTS, WORKERS, INCIDENT_REPORTS } from "@/components/rail-inspection/mock-data";
 
 /**
- * Inject dữ liệu kiểm tra tàu vào AI context.
- * Chỉ inject những trường cần thiết để giảm kích thước message.
+ * Injects rail inspection data into the AI context via useCopilotReadable.
+ * Only essential fields are included to keep message size small.
  */
 export const useRailInspectionContext = () => {
-  // Tất cả lỗi — chỉ các trường cần thiết
+  // Work packages list — used by AI in Scenario 1
   useCopilotReadable({
-    description: "Danh sách tất cả lỗi trên tàu hỏa cần kiểm tra. severity: high=Nghiêm trọng(A), medium=Trung bình(B), low=Nhẹ(C). status: open=Chờ xử lý, in_progress=Đang xử lý, resolved=Hoàn thành.",
-    value: INITIAL_ISSUES.map(i => ({
-      code: i.code,
-      title: i.title,
-      location: i.location,
-      severity: i.severity,
-      status: i.status,
-      coachName: i.coachName,
-      trainId: i.trainId,
-    })),
+    description:
+      "List of all rail work packages (gói công việc) to inspect. " +
+      "Each has: id, cluster (cụm), title, priority (High/Medium/Low), and codes (unit IDs). " +
+      "Use selectWorkPackage tool with the id to show checklist detail.",
+    value: WORK_PACKAGES,
   });
 
-  // Chỉ lỗi phòng WC — được label rõ để AI ưu tiên dùng khi hỏi về WC
+  // Checklist detail per package — used by AI in Scenario 2
   useCopilotReadable({
-    description: "Lỗi tại PHÒNG VỆ SINH (WC). Dùng danh sách này khi tạo báo cáo lỗi phòng WC.",
-    value: WC_ISSUES.map(i => ({
-      code: i.code,
-      title: i.title,
-      description: i.description,
-      location: i.location,
-      severity: i.severity,
-      coachName: i.coachName,
-      trainId: i.trainId,
-    })),
+    description:
+      "Checklists for each work package. Key is the package id (1, 2, 3). " +
+      "Each checklist has: packageId, description, and items (list of inspection actions). " +
+      "Package 1 (id=1) contains WC/toilet door issues.",
+    value: Object.fromEntries(
+      Object.entries(CHECKLISTS).map(([k, v]) => [
+        k,
+        { packageId: v.packageId, description: v.description, itemCount: v.items.length },
+      ])
+    ),
   });
 
-  // Phân công — chỉ role và ghi chú
+  // Workers — used by AI in Scenario 3
   useCopilotReadable({
-    description: "Phân công sửa chữa: electrician=Thợ điện(A), painter=Thợ sơn(B), decoration=Trang trí/Nội thất(C).",
-    value: ASSIGNMENTS.map(a => ({
-      issueCode: INITIAL_ISSUES.find(i => i.id === a.issueId)?.code,
-      role: a.role,
-      workerName: a.workerName,
-      estimatedHours: a.estimatedHours,
-    })),
+    description:
+      "Workers assigned to handle issues. " +
+      "A=Chiên (repair), B=Sơn (materials), C=C.Trang (reporting).",
+    value: WORKERS.map((w) => ({ id: w.id, name: w.name, task: w.task })),
+  });
+
+  // Incident report templates — summary only
+  useCopilotReadable({
+    description:
+      "Incident report metadata per package id. Use confirmAndGenerateReport tool " +
+      "to trigger the HITL confirmation flow before showing the full report.",
+    value: Object.fromEntries(
+      Object.entries(INCIDENT_REPORTS).map(([k, v]) => [
+        k,
+        { title: v.title, problem: v.problem, target: v.target, projectCode: v.projectCode },
+      ])
+    ),
   });
 };
